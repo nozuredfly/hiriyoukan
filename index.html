@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="農薬散布管理">
+<title>農薬散布管理｜新鮮組</title>
+<style>
+  :root {
+    --green-dark: #1a3a1a;
+    --green-mid:  #2d6a2d;
+    --green-lite: #4caf50;
+    --lime:       #a8d500;
+    --soil:       #7a5c3a;
+    --paper:      #f5f7f0;
+    --card:       #ffffff;
+    --border:     #d4e0c8;
+    --text:       #1a2a14;
+    --muted:      #6b7c5e;
+    --danger:     #c0392b;
+    --warn:       #e67e22;
+    --badge-bg:   #eaf3e0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    background: var(--paper);
+    color: var(--text);
+    font-size: 14px;
+    min-height: 100dvh;
+  }
+
+  /* ── ヘッダー ── */
+  header {
+    background: var(--green-dark);
+    color: #fff;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,.3);
+  }
+  header .logo { font-size: 20px; }
+  header h1 { font-size: 16px; font-weight: 700; letter-spacing: .05em; flex: 1; }
+  header .subtitle { font-size: 11px; color: var(--lime); letter-spacing: .08em; }
+
+  /* ── サマリーカード ── */
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 12px 12px 0;
+  }
+  .sum-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .sum-card .label { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .sum-card .value { font-size: 20px; font-weight: 800; color: var(--green-mid); line-height: 1; }
+  .sum-card .unit  { font-size: 10px; color: var(--muted); }
+  .sum-card.done   { background: var(--badge-bg); }
+  .sum-card.remain { background: #fff8ee; border-color: #f0c97a; }
+  .sum-card.remain .value { color: var(--warn); }
+
+  /* ── 進捗バー ── */
+  .progress-wrap { padding: 10px 12px 4px; }
+  .progress-bar {
+    height: 10px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green-mid), var(--lime));
+    border-radius: 99px;
+    transition: width .4s ease;
+  }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ── タブ ── */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    padding: 10px 12px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    transition: all .15s;
+  }
+  .tab.active {
+    background: var(--green-dark);
+    color: #fff;
+    border-color: var(--green-dark);
+  }
+
+  /* ── ツールバー ── */
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px 6px;
+    align-items: center;
+  }
+  .toolbar select, .toolbar input[type="text"] {
+    flex: 1;
+    padding: 8px 10px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    background: var(--card);
+    color: var(--text);
+    outline: none;
+  }
+  .toolbar select:focus, .toolbar input:focus {
+    border-color: var(--green-mid);
+  }
+  .btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: opacity .15s;
+  }
+  .btn:active { opacity: .75; }
+  .btn-primary { background: var(--green-mid); color: #fff; }
+  .btn-danger  { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 6px; }
+
+  /* ── 圃場カード ── */
+  .fields { padding: 0 12px 80px; display: flex; flex-direction: column; gap: 8px; }
+  .field-card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .field-card.done-card {
+    border-color: var(--green-lite);
+    background: #f7fbf3;
+  }
+  .field-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .field-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--paper);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+    transition: all .2s;
+    cursor: pointer;
+  }
+  .field-check.checked {
+    background: var(--green-lite);
+    border-color: var(--green-mid);
+    color: #fff;
+  }
+  .field-title { font-size: 14px; font-weight: 700; flex: 1; }
+  .field-badge {
+    font-size: 10px;
+    background: var(--badge-bg);
+    color: var(--green-mid);
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-weight: 600;
+  }
+  .field-badge.warn-badge { background: #fff0dc; color: var(--warn); }
+  .field-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .field-input-group label {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 3px;
+    font-weight: 600;
+    letter-spacing: .04em;
+  }
+  .field-input-group input,
+  .field-input-group select,
+  .field-input-group textarea {
+    width: 100%;
+    padding: 7px 8px;
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    font-size: 13px;
+    background: var(--paper);
+    color: var(--text);
+    outline: none;
+    font-family: inherit;
+  }
+  .field-input-group textarea { resize: none; height: 48px; font-size: 12px; }
+  .field-input-group input:focus,
+  .field-input-group select:focus,
+  .field-input-group textarea:focus {
+    border-color: var(--green-mid);
+    background: #fff;
+  }
+  .calc-result {
+    display: flex;
+    gap: 8px;
+    background: var(--badge-bg);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .calc-result span { color: var(--muted); }
+  .calc-result strong { color: var(--green-dark); font-size: 15px; }
+  .field-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    padding: 0 12px 10px;
+  }
+
+  /* ── 品種別集計 ── */
+  .variety-table {
+    margin: 8px 12px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .variety-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .variety-table th {
+    background: var(--green-dark);
+    color: #fff;
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 11px;
+  }
+  .variety-table td {
+    padding: 8px 10px;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+  }
+  .variety-table tr:nth-child(even) td { background: var(--paper); }
+  .num { text-align: right; font-weight: 700; }
+
+  /* ── 空状態 ── */
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 40px 20px;
+    font-size: 13px;
+  }
+  .empty .icon { font-size: 36px; margin-bottom: 8px; }
+
+  /* ── FAB ── */
+  .fab {
+    position: fixed;
+    bottom: 24px;
+    right: 20px;
+    background: var(--green-mid);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 54px;
+    height: 54px;
+    font-size: 26px;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(45,106,45,.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    transition: transform .15s;
+  }
+  .fab:active { transform: scale(.92); }
+
+  /* ── モーダル ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.55);
+    z-index: 300;
+    align-items: flex-end;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--card);
+    border-radius: 18px 18px 0 0;
+    padding: 20px 16px 32px;
+    width: 100%;
+    max-height: 80dvh;
+    overflow-y: auto;
+  }
+  .modal h2 { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+  .modal .form-group { margin-bottom: 12px; }
+  .modal .form-group label {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .modal .form-group select,
+  .modal .form-group input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    background: var(--paper);
+    color: var(--text);
+    outline: none;
+    font-family: inherit;
+  }
+  .modal .form-group select:focus,
+  .modal .form-group input:focus { border-color: var(--green-mid); }
+  .modal .btn-row { display: flex; gap: 8px; margin-top: 16px; }
+  .modal .btn-row .btn { flex: 1; padding: 12px; font-size: 14px; }
+  .btn-cancel { background: var(--border); color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">🌾</span>
+  <div>
+    <h1>農薬散布管理</h1>
+    <div class="subtitle">新鮮組｜田原市</div>
+  </div>
+</header>
+
+<!-- サマリー -->
+<div class="summary" id="summary"></div>
+<div class="progress-wrap">
+  <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  <div class="progress-label">
+    <span id="progressPct">散布完了 0%</span>
+    <span id="progressInfo">0 / 0 圃場</span>
+  </div>
+</div>
+
+<!-- タブ（地区フィルタ） -->
+<div class="tabs" id="tabs"></div>
+
+<!-- ツールバー -->
+<div class="toolbar">
+  <input type="text" id="searchBox" placeholder="🔍 圃場名・品種で検索...">
+  <select id="varietyFilter"><option value="">全品種</option></select>
+</div>
+
+<!-- 品種別集計（トグル） -->
+<div id="varietySection"></div>
+
+<!-- 圃場リスト -->
+<div class="fields" id="fieldList"></div>
+
+<!-- FAB -->
+<button class="fab" id="fabBtn" title="圃場を追加">＋</button>
+
+<!-- モーダル：圃場追加 -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2>圃場を追加</h2>
+    <div class="form-group">
+      <label>地区</label>
+      <select id="m-area"></select>
+    </div>
+    <div class="form-group">
+      <label>圃場番号</label>
+      <input type="text" id="m-num" placeholder="例: A-3">
+    </div>
+    <div class="form-group">
+      <label>面積（a）</label>
+      <input type="number" id="m-area-a" placeholder="10" min="0" step="0.1">
+    </div>
+    <div class="form-group">
+      <label>品種</label>
+      <select id="m-variety"></select>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-cancel" id="modalCancel">キャンセル</button>
+      <button class="btn btn-primary" id="modalOk">追加する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── データ ──
+const VARIETIES = ["コシヒカリ","あきたこまち","みねはるか","虹のきらめき","きぬむすめ","あいちのかおり"];
+
+const AREA_DEFAULT_VARIETY = {
+  "沖新田":"あきたこまち","笠山":"あきたこまち","学校下":"あきたこまち",
+  "愛三":"コシヒカリ","ジャスコ前":"コシヒカリ",
+  "豊島":"みねはるか","加治":"みねはるか","大久保":"みねはるか","野田":"みねはるか",
+  "仁崎":"みねはるか","赤羽根":"みねはるか","池尻":"みねはるか",
+  "新西原":"虹のきらめき","左夕田":"虹のきらめき",
+  "日出東":"コシヒカリ","日出西":"コシヒカリ",
+  "福江":"きぬむすめ","向山":"きぬむすめ",
+  "小中山":"みねはるか","中山":"みねはるか",
+  "左夕原":"あいちのかおり","保美南":"あいちのかおり","保美北":"あいちのかおり",
+  "泉":"あいちのかおり","大洋自機":"あいちのかおり"
+};
+
+const AREAS = Object.keys(AREA_DEFAULT_VARIETY);
+
+// 品種ごとの散布量（10aあたり kg）
+const RATE = {
+  "コシヒカリ":7,"あきたこまち":10,"みねはるか":10,
+  "虹のきらめき":10,"きぬむすめ":10,"あいちのかおり":10
+};
+
+const STORAGE_KEY = "shinsen-spray-fields-v2";
+
+function calcKg(variety, areaA) {
+  return (areaA / 10) * (RATE[variety] ?? 10);
+}
+function calcBags(kg) { return Math.ceil(kg / 20); }
+
+// ── State ──
+let fields = [];
+let activeTab = "全て";
+let searchText = "";
+let varietyFilter = "";
+
+function loadFields() {
+  try { fields = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { fields = []; }
+}
+function saveFields() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(fields));
+}
+
+function newField(areaName, number, areaA, variety) {
+  return {
+    id: crypto.randomUUID(),
+    date: "",
+    areaName,
+    number,
+    areaA: parseFloat(areaA) || 0,
+    variety,
+    checked: false,
+    water: "",
+    note: ""
+  };
+}
+
+// ── サマリー ──
+function renderSummary() {
+  let totalKg = 0, usedKg = 0;
+  fields.forEach(f => {
+    const kg = calcKg(f.variety, f.areaA);
+    totalKg += kg;
+    if (f.checked) usedKg += kg;
+  });
+  const remainKg = totalKg - usedKg;
+  const pct = totalKg > 0 ? Math.round((usedKg / totalKg) * 100) : 0;
+  const done = fields.filter(f => f.checked).length;
+
+  document.getElementById("summary").innerHTML = `
+    <div class="sum-card">
+      <div class="label">合計 必要量</div>
+      <div class="value">${totalKg.toFixed(1)}</div>
+      <div class="unit">kg（${calcBags(totalKg)}袋）</div>
+    </div>
+    <div class="sum-card done">
+      <div class="label">散布済み</div>
+      <div class="value">${usedKg.toFixed(1)}</div>
+      <div class="unit">kg（${calcBags(usedKg)}袋）</div>
+    </div>
+    <div class="sum-card remain">
+      <div class="label">残り</div>
+      <div class="value">${remainKg.toFixed(1)}</div>
+      <div class="unit">kg（${calcBags(remainKg)}袋）</div>
+    </div>
+  `;
+  document.getElementById("progressFill").style.width = pct + "%";
+  document.getElementById("progressPct").textContent = `散布完了 ${pct}%`;
+  document.getElementById("progressInfo").textContent = `${done} / ${fields.length} 圃場`;
+}
+
+// ── タブ ──
+function renderTabs() {
+  const areas = ["全て", ...new Set(fields.map(f => f.areaName))];
+  document.getElementById("tabs").innerHTML = areas.map(a =>
+    `<div class="tab ${a === activeTab ? 'active' : ''}" data-tab="${a}">${a}</div>`
+  ).join("");
+  document.querySelectorAll(".tab").forEach(el => {
+    el.addEventListener("click", () => { activeTab = el.dataset.tab; render(); });
+  });
+}
+
+// ── 品種フィルタ ──
+function renderVarietyFilter() {
+  const sel = document.getElementById("varietyFilter");
+  const current = sel.value;
+  sel.innerHTML = '<option value="">全品種</option>' +
+    VARIETIES.map(v => `<option value="${v}" ${v === current ? 'selected' : ''}>${v}</option>`).join("");
+}
+
+// ── 品種別集計 ──
+function renderVarietySection() {
+  const byVariety = {};
+  fields.forEach(f => {
+    if (!byVariety[f.variety]) byVariety[f.variety] = { totalKg: 0, usedKg: 0 };
+    const kg = calcKg(f.variety, f.areaA);
+    byVariety[f.variety].totalKg += kg;
+    if (f.checked) byVariety[f.variety].usedKg += kg;
+  });
+  if (Object.keys(byVariety).length === 0) { document.getElementById("varietySection").innerHTML = ""; return; }
+  let rows = Object.entries(byVariety).map(([v, d]) =>
+    `<tr>
+      <td>${v}</td>
+      <td class="num">${d.totalKg.toFixed(1)} kg</td>
+      <td class="num">${calcBags(d.totalKg)} 袋</td>
+      <td class="num">${(d.totalKg - d.usedKg).toFixed(1)} kg</td>
+    </tr>`
+  ).join("");
+  document.getElementById("varietySection").innerHTML = `
+    <div class="variety-table">
+      <table>
+        <thead><tr><th>品種</th><th>合計</th><th>袋数</th><th>残り</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+// ── 圃場カード ──
+function renderFields() {
+  let visible = fields.filter(f => {
+    if (activeTab !== "全て" && f.areaName !== activeTab) return false;
+    if (varietyFilter && f.variety !== varietyFilter) return false;
+    if (searchText) {
+      const q = searchText.toLowerCase();
+      if (!((f.areaName + f.number + f.variety).toLowerCase().includes(q))) return false;
+    }
+    return true;
+  });
+
+  const container = document.getElementById("fieldList");
+  if (visible.length === 0) {
+    container.innerHTML = `<div class="empty"><div class="icon">🌾</div>圃場がありません。<br>＋ボタンで追加してください</div>`;
+    return;
+  }
+
+  container.innerHTML = visible.map(f => {
+    const kg = calcKg(f.variety, f.areaA);
+    const bags = calcBags(kg);
+    const isDone = f.checked;
+    return `
+    <div class="field-card ${isDone ? 'done-card' : ''}" data-id="${f.id}">
+      <div class="field-header" data-toggle="${f.id}">
+        <div class="field-check ${isDone ? 'checked' : ''}" data-check="${f.id}">
+          ${isDone ? '✓' : ''}
+        </div>
+        <div class="field-title">${f.areaName} ${f.number || ''}</div>
+        <div class="field-badge ${isDone ? '' : 'warn-badge'}">${isDone ? '散布済' : '未散布'}</div>
+      </div>
+      <div class="field-body">
+        <div class="row3">
+          <div class="field-input-group">
+            <label>面積（a）</label>
+            <input type="number" min="0" step="0.1" value="${f.areaA || ''}" data-field="${f.id}" data-key="areaA" placeholder="0">
+          </div>
+          <div class="field-input-group">
+            <label>品種</label>
+            <select data-field="${f.id}" data-key="variety">
+              ${VARIETIES.map(v => `<option ${v === f.variety ? 'selected' : ''}>${v}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field-input-group">
+            <label>散布日</label>
+            <input type="date" value="${f.date || ''}" data-field="${f.id}" data-key="date">
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field-input-group">
+            <label>水管理</label>
+            <input type="text" value="${f.water || ''}" data-field="${f.id}" data-key="water" placeholder="落水・入水など">
+          </div>
+          <div class="field-input-group">
+            <label>備考</label>
+            <textarea data-field="${f.id}" data-key="note" placeholder="農薬名・特記事項...">${f.note || ''}</textarea>
+          </div>
+        </div>
+        <div class="calc-result">
+          <span>散布量</span>
+          <strong>${kg.toFixed(1)} kg</strong>
+          <span style="margin-left:8px;">袋数</span>
+          <strong>${bags} 袋</strong>
+          <span style="margin-left:8px;color:var(--muted);font-size:11px;">(20kg/袋)</span>
+        </div>
+      </div>
+      <div class="field-actions">
+        <button class="btn btn-danger btn-sm" data-delete="${f.id}">削除</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  // イベント：チェック
+  container.querySelectorAll("[data-check]").forEach(el => {
+    el.addEventListener("click", e => {
+      e.stopPropagation();
+      const f = fields.find(x => x.id === el.dataset.check);
+      if (f) { f.checked = !f.checked; saveFields(); render(); }
+    });
+  });
+
+  // イベント：フィールド編集
+  container.querySelectorAll("[data-field]").forEach(el => {
+    el.addEventListener("change", () => {
+      const f = fields.find(x => x.id === el.dataset.field);
+      if (!f) return;
+      const key = el.dataset.key;
+      f[key] = (key === "areaA") ? parseFloat(el.value) || 0 : el.value;
+      saveFields();
+      renderSummary();
+      renderVarietySection();
+      // 散布量を再描画（カード内のみ）
+      const card = el.closest(".field-card");
+      const kg = calcKg(f.variety, f.areaA);
+      const bags = calcBags(kg);
+      const res = card.querySelector(".calc-result");
+      if (res) res.innerHTML = `
+        <span>散布量</span><strong>${kg.toFixed(1)} kg</strong>
+        <span style="margin-left:8px;">袋数</span><strong>${bags} 袋</strong>
+        <span style="margin-left:8px;color:var(--muted);font-size:11px;">(20kg/袋)</span>`;
+    });
+  });
+
+  // イベント：削除
+  container.querySelectorAll("[data-delete]").forEach(el => {
+    el.addEventListener("click", () => {
+      if (confirm("この圃場を削除しますか？")) {
+        fields = fields.filter(x => x.id !== el.dataset.delete);
+        saveFields();
+        render();
+      }
+    });
+  });
+}
+
+// ── 全体再描画 ──
+function render() {
+  renderSummary();
+  renderTabs();
+  renderVarietyFilter();
+  renderVarietySection();
+  renderFields();
+}
+
+// ── モーダル ──
+function openModal() {
+  // エリア選択肢
+  const areaEl = document.getElementById("m-area");
+  areaEl.innerHTML = AREAS.map(a => `<option>${a}</option>`).join("");
+  // 品種選択肢
+  const varEl = document.getElementById("m-variety");
+  varEl.innerHTML = VARIETIES.map(v => `<option>${v}</option>`).join("");
+  // 地区変更で品種初期値
+  areaEl.onchange = () => {
+    const def = AREA_DEFAULT_VARIETY[areaEl.value] || VARIETIES[0];
+    varEl.value = def;
+  };
+  areaEl.dispatchEvent(new Event("change"));
+  document.getElementById("m-num").value = "";
+  document.getElementById("m-area-a").value = "";
+  document.getElementById("modalOverlay").classList.add("open");
+}
+function closeModal() {
+  document.getElementById("modalOverlay").classList.remove("open");
+}
+
+document.getElementById("fabBtn").addEventListener("click", openModal);
+document.getElementById("modalCancel").addEventListener("click", closeModal);
+document.getElementById("modalOverlay").addEventListener("click", e => {
+  if (e.target === document.getElementById("modalOverlay")) closeModal();
+});
+document.getElementById("modalOk").addEventListener("click", () => {
+  const area = document.getElementById("m-area").value;
+  const num  = document.getElementById("m-num").value.trim();
+  const areaA = parseFloat(document.getElementById("m-area-a").value) || 0;
+  const variety = document.getElementById("m-variety").value;
+  fields.push(newField(area, num, areaA, variety));
+  saveFields();
+  closeModal();
+  activeTab = area;
+  render();
+});
+
+// ── 検索・フィルタ ──
+document.getElementById("searchBox").addEventListener("input", e => {
+  searchText = e.target.value;
+  renderFields();
+});
+document.getElementById("varietyFilter").addEventListener("change", e => {
+  varietyFilter = e.target.value;
+  renderFields();
+});
+
+// ── 起動 ──
+loadFields();
+render();
+</script>
+</body>
+</html>
